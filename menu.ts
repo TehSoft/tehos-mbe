@@ -90,9 +90,34 @@ namespace tehos {
                 music.playTone(392, 40)
             }
             if ((a && !b) || (b && !a)) {
-                let sor = bevittPin.length - 1
-                for (let x = 0; x < 5; x++) {
+                /*for (let x = 0; x < 5; x++) {
                     led.plot(x, sor)
+                }*/
+                switch(bevittPin.length) {
+                    case 1:
+                        led.plot(0, 0)
+                        led.plot(0, 1)
+                        led.plot(1, 0)
+                        led.plot(1, 1)
+                        break
+                    case 2:
+                        led.plot(3, 0)
+                        led.plot(4, 0)
+                        led.plot(3, 1)
+                        led.plot(4, 1)
+                        break
+                    case 3:
+                        led.plot(1, 3)
+                        led.plot(0, 3)
+                        led.plot(1, 4)
+                        led.plot(0, 4)
+                        break
+                    case 4:
+                        led.plot(3, 3)
+                        led.plot(3, 4)
+                        led.plot(4, 3)
+                        led.plot(4, 4)
+                        break
                 }
                 while (input.buttonIsPressed(Button.A) || input.buttonIsPressed(Button.B)) {
                     basic.pause(20)
@@ -100,13 +125,11 @@ namespace tehos {
                 if (bevittPin.length == 4) {
                     basic.pause(200)
                     if (bevittPin == pin) {
-                        music.playSoundEffect(music.builtinSoundEffect(soundExpression.happy), SoundExpressionPlayMode.InBackground)
                         basic.clearScreen()
                         return
                     }
                     probalkozas += 1
                     bevittPin = ""
-                    music.playSoundEffect(music.builtinSoundEffect(soundExpression.sad), SoundExpressionPlayMode.InBackground)
                     if (probalkozas >= 3) {
                         basic.showIcon(IconNames.Angry)
                         basic.pause(15000)
