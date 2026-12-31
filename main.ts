@@ -1,334 +1,448 @@
-function Elemlampa () {
-    fenyero = 255
-    led.setBrightness(fenyero)
-    while (!(tehos.homeNyomva())) {
-        if (villogas) {
-            basic.showLeds(`
-                # # # # #
-                # # # # #
-                # # # # #
-                # # # # #
-                # # # # #
-                `)
-            basic.pause(100)
-            basic.clearScreen()
-            basic.pause(100)
+function taroltSzam(ertek: string, alap: number, minimum: number, maximum: number): number {
+    let szam = parseFloat(ertek)
+    if (isNaN(szam)) {
+        return alap
+    }
+    szam = Math.floor(szam)
+    return Math.max(minimum, Math.min(maximum, szam))
+}
+
+function ervenyesPin(pin: string): boolean {
+    if (!pin || pin.length != 4) {
+        return false
+    }
+    for (let i = 0; i < 4; i++) {
+        if (pin.charAt(i) != "A" && pin.charAt(i) != "B") {
+            return false
+        }
+    }
+    return true
+}
+
+function taroltErtek(kulcs: string, alap: string): string {
+    let ertek = flashstorage.get(kulcs)
+    if (!ertek || ertek.length == 0) {
+        return alap
+    }
+    return ertek
+}
+
+function rendszerAdat(): string {
+    return "" + rendszerHanger + "|" + rendszerFenyero + "|" + elsoInditas + "|" + pinKod + "|" + jp + "|" + gp + "|" + (cheatAktiv ? 1 : 0)
+}
+
+function rendszerMentese(): void {
+    flashstorage.put("SYS", rendszerAdat())
+}
+
+function rendszerBetoltese(): void {
+    let adat = taroltErtek("SYS", "")
+    if (adat.length == 0) {
+        rendszerHanger = taroltSzam(taroltErtek("HANG", "127"), 127, 0, 255)
+        rendszerFenyero = taroltSzam(taroltErtek("KEP", "255"), 255, 10, 255)
+        elsoInditas = taroltSzam(taroltErtek("TURN", "0"), 0, 0, 1)
+        pinKod = taroltErtek("PIN", "BBBB").trim()
+        if (!ervenyesPin(pinKod)) {
+            pinKod = "BBBB"
+        }
+        jp = taroltSzam(taroltErtek("KPO.jp", "0"), 0, 0, 999999)
+        gp = taroltSzam(taroltErtek("KPO.gp", "0"), 0, 0, 999999)
+        cheatAktiv = taroltErtek("KPO.cheat", "false") == "true"
+        let taroloMeret = flashstorage.size()
+        if (!isNaN(taroloMeret)) {
+            flashstorage.remove("HANG")
+            flashstorage.remove("KEP")
+            flashstorage.remove("TURN")
+            flashstorage.remove("PIN")
+            flashstorage.remove("KPO.jp")
+            flashstorage.remove("KPO.gp")
+            flashstorage.remove("KPO.cheat")
+        }
+        rendszerMentese()
+    } else {
+        let mezok = adat.split("|")
+        if (mezok.length == 7) {
+            rendszerHanger = taroltSzam(mezok[0], 127, 0, 255)
+            rendszerFenyero = taroltSzam(mezok[1], 255, 10, 255)
+            elsoInditas = taroltSzam(mezok[2], 0, 0, 1)
+            pinKod = ervenyesPin(mezok[3]) ? mezok[3] : "BBBB"
+            jp = taroltSzam(mezok[4], 0, 0, 999999)
+            gp = taroltSzam(mezok[5], 0, 0, 999999)
+            cheatAktiv = mezok[6] == "1"
         } else {
-            basic.showLeds(`
-                # # # # #
-                # # # # #
-                # # # # #
-                # # # # #
-                # # # # #
-                `)
+            rendszerHanger = 127
+            rendszerFenyero = 255
+            elsoInditas = 0
+            pinKod = "BBBB"
+            jp = 0
+            gp = 0
+            cheatAktiv = false
         }
-        // Fényerő csökkentése (A gomb)
-        if (input.buttonIsPressed(Button.A)) {
-            fenyero = Math.max(25, fenyero - 50)
-            led.setBrightness(fenyero)
-            while (input.buttonIsPressed(Button.A)) {
-                basic.pause(20)
-            }
+        if (rendszerAdat() != adat) {
+            rendszerMentese()
         }
-        // Fényerő növelése (B gomb)
-        if (input.buttonIsPressed(Button.B)) {
-            fenyero = Math.min(255, fenyero + 50)
-            led.setBrightness(fenyero)
-            while (input.buttonIsPressed(Button.B)) {
-                basic.pause(20)
-            }
-        }
-        // Villogás ki/bekapcsolása (Logó)
-        if (input.logoIsPressed()) {
-            villogas = !(villogas)
-            while (input.logoIsPressed()) {
-                basic.pause(20)
-            }
-        }
+    }
+}
+
+function gombokElengedese(): void {
+    while (input.buttonIsPressed(Button.A) || input.buttonIsPressed(Button.B)) {
         basic.pause(20)
     }
-    // Megvárjuk a P2 elengedését a kilépés előtt
+}
+
+function logoElengedese(): void {
+    while (input.logoIsPressed()) {
+        basic.pause(20)
+    }
+}
+
+function homeElengedese(): void {
     while (tehos.homeNyomva()) {
         basic.pause(20)
     }
+}
+
+function pinBevitel(): string {
+    let bevitt = ""
+    basic.showLeds(`
+        . . # . .
+        . . # . .
+        # # # # #
+        . . # . .
+        . . # . .
+    `)
+    while (bevitt.length < 4) {
+        if (tehos.homeNyomva()) {
+            homeElengedese()
+            basic.clearScreen()
+            return ""
+        }
+        let a = input.buttonIsPressed(Button.A)
+        let b = input.buttonIsPressed(Button.B)
+        if (a && !b) {
+            bevitt += "A"
+        } else if (b && !a) {
+            bevitt += "B"
+        }
+        if ((a && !b) || (b && !a)) {
+            music.playTone(a ? 330 : 392, 40)
+            let sor = bevitt.length - 1
+            for (let x = 0; x < 5; x++) {
+                led.plot(x, sor)
+            }
+            gombokElengedese()
+        } else if (a && b) {
+            gombokElengedese()
+        }
+        basic.pause(20)
+    }
+    return bevitt
+}
+
+function Elemlampa(): void {
+    let fenyero = 255
+    let villogas = false
+    led.setBrightness(fenyero)
+    while (!tehos.homeNyomva()) {
+        basic.showLeds(`
+            # # # # #
+            # # # # #
+            # # # # #
+            # # # # #
+            # # # # #
+        `)
+        if (villogas) {
+            basic.pause(100)
+            basic.clearScreen()
+            basic.pause(100)
+        }
+        if (input.buttonIsPressed(Button.A)) {
+            fenyero = Math.max(10, fenyero - 25)
+            led.setBrightness(fenyero)
+            gombokElengedese()
+        } else if (input.buttonIsPressed(Button.B)) {
+            fenyero = Math.min(255, fenyero + 25)
+            led.setBrightness(fenyero)
+            gombokElengedese()
+        } else if (input.logoIsPressed()) {
+            villogas = !villogas
+            logoElengedese()
+        }
+        basic.pause(20)
+    }
+    homeElengedese()
     music.playTone(330, 50)
 }
-function Settings () {
-    while (!(tehos.homeNyomva())) {
-        sszam = tehos.menu([
-        images.createImage(`
-            . . # . #
-            . # # . .
-            # # # . #
-            . # # . .
-            . . # . #
+
+function Settings(): void {
+    while (!tehos.homeNyomva()) {
+        let sszam = tehos.menu([
+            images.createImage(`
+                . . # . #
+                . # # . .
+                # # # . #
+                . # # . .
+                . . # . #
             `),
-        images.createImage(`
-            # . # . #
-            . # . # .
-            # . # . #
-            . # . # .
-            # . # . #
+            images.createImage(`
+                # . # . #
+                . # . # .
+                # . # . #
+                . # . # .
+                # . # . #
             `),
-        images.createImage(`
-            # # # # #
-            # . # . #
-            # . # . #
-            # . . . #
-            # # # # #
+            images.createImage(`
+                # # # # #
+                # . # . #
+                # . # . #
+                # . . . #
+                # # # # #
             `),
-        images.createImage(`
-            # # # # .
-            # . . . #
-            # # # # .
-            # . . . .
-            # . . . .
+            images.createImage(`
+                # # # # .
+                # . . . #
+                # # # # .
+                # . . . .
+                # . . . .
             `)
         ])
-        // Ha a menüben P2-t nyomtál, lépjen ki a Settingsből
-        if (tehos.homeNyomva()) {
-            break;
+        if (sszam < 0 || tehos.homeNyomva()) {
+            break
         }
         if (sszam == 0) {
-            // --- HANGERŐ ---
-            _set = parseFloat(flashstorage.getOrDefault("HANG", "127"))
-            basic.showNumber(Math.round(_set / 25.5))
-            while (!(input.logoIsPressed()) && !(tehos.homeNyomva())) {
-                if (input.buttonIsPressed(Button.A) && _set > 0) {
-                    _set = Math.max(0, _set - 25)
-                    music.setVolume(_set)
-                    music.playTone(262, 100)
-                    basic.showNumber(Math.round(_set / 25.5))
-                    flashstorage.put("HANG", convertToText(_set))
-                } else if (input.buttonIsPressed(Button.B) && _set < 255) {
-                    _set = Math.min(255, _set + 25)
-                    music.setVolume(_set)
-                    music.playTone(262, 100)
-                    basic.showNumber(Math.round(_set / 25.5))
-                    flashstorage.put("HANG", convertToText(_set))
+            music.setVolume(rendszerHanger)
+            basic.showNumber(Math.round(rendszerHanger / 25.5))
+            while (!input.logoIsPressed() && !tehos.homeNyomva()) {
+                if (input.buttonIsPressed(Button.A)) {
+                    rendszerHanger = Math.max(0, rendszerHanger - 25)
+                    music.setVolume(rendszerHanger)
+                    rendszerMentese()
+                    basic.showNumber(Math.round(rendszerHanger / 25.5))
+                    music.playTone(262, 80)
+                    gombokElengedese()
+                } else if (input.buttonIsPressed(Button.B)) {
+                    rendszerHanger = Math.min(255, rendszerHanger + 25)
+                    music.setVolume(rendszerHanger)
+                    rendszerMentese()
+                    basic.showNumber(Math.round(rendszerHanger / 25.5))
+                    music.playTone(262, 80)
+                    gombokElengedese()
                 }
-                basic.pause(50)
-            }
-            while (input.logoIsPressed()) {
                 basic.pause(20)
             }
+            logoElengedese()
         } else if (sszam == 1) {
-            // --- FÉNYERŐ (Kijavítva!) ---
-            _set = parseFloat(flashstorage.getOrDefault("KEP", "255"))
+            led.setBrightness(rendszerFenyero)
             basic.showLeds(`
                 # # # # #
                 # # # # #
                 # # # # #
                 # # # # #
                 # # # # #
-                `)
-            while (!(input.logoIsPressed()) && !(tehos.homeNyomva())) {
-                if (input.buttonIsPressed(Button.A) && _set > 10) {
-                    _set = Math.max(10, _set - 25)
-                    led.setBrightness(_set)
-                    flashstorage.put("KEP", convertToText(_set))
-                    basic.pause(150)
-                } else if (input.buttonIsPressed(Button.B) && _set < 255) {
-                    _set = Math.min(255, _set + 25)
-                    led.setBrightness(_set)
-                    flashstorage.put("KEP", convertToText(_set))
-                    basic.pause(150)
+            `)
+            while (!input.logoIsPressed() && !tehos.homeNyomva()) {
+                if (input.buttonIsPressed(Button.A)) {
+                    rendszerFenyero = Math.max(10, rendszerFenyero - 25)
+                    led.setBrightness(rendszerFenyero)
+                    rendszerMentese()
+                    gombokElengedese()
+                } else if (input.buttonIsPressed(Button.B)) {
+                    rendszerFenyero = Math.min(255, rendszerFenyero + 25)
+                    led.setBrightness(rendszerFenyero)
+                    rendszerMentese()
+                    gombokElengedese()
                 } else if (input.isGesture(Gesture.Shake)) {
-                    basic.showNumber(_set)
+                    basic.showNumber(rendszerFenyero)
                     basic.showLeds(`
                         # # # # #
                         # # # # #
                         # # # # #
                         # # # # #
                         # # # # #
-                        `)
+                    `)
                 }
                 basic.pause(20)
             }
-            while (input.logoIsPressed()) {
-                basic.pause(20)
-            }
+            logoElengedese()
         } else if (sszam == 2) {
-            // --- RENDSZER ÉS SZERVIZ MENÜ ---
-            app = tehos.menu([images.createImage(`
-                . . # . .
-                . . # . .
-                # . # . #
-                # . . . #
-                . # # # .
-                `), images.createImage(`
-                # # . # #
-                # . . . #
-                # . . . #
-                # . . . #
-                # # # # #
-                `), images.createImage(`
-                . . # . .
-                . . # . .
-                . . # . .
-                . . . . .
-                . . # . .
-                `)])
-            if (tehos.homeNyomva()) {
-                break;
+            let service = tehos.menu([
+                images.createImage(`
+                    . . # . .
+                    . . # . .
+                    # . # . #
+                    # . . . #
+                    . # # # .
+                `),
+                images.createImage(`
+                    # # . # #
+                    # . . . #
+                    # . . . #
+                    # . . . #
+                    # # # # #
+                `),
+                images.createImage(`
+                    . . # . .
+                    . . # . .
+                    . . # . .
+                    . . . . .
+                    . . # . .
+                `)
+            ])
+            if (service < 0 || tehos.homeNyomva()) {
+                break
             }
-            if (app == 0) {
-                flashstorage.put("TURN", "0")
+            if (service == 0) {
+                elsoInditas = 0
+                rendszerMentese()
                 basic.showString("OK")
-            } else if (app == 1) {
-                flashstorage.put("TURN", "0")
+            } else if (service == 1) {
+                elsoInditas = 0
+                rendszerMentese()
                 basic.showString("RST")
                 control.reset()
-            } else if (app == 2) {
+            } else if (service == 2) {
                 basic.showLeds(`
                     . . # . .
                     . . # . .
                     . . # . .
                     . . . . .
                     . . # . .
-                    `)
-                while (!(tehos.homeNyomva())) {
+                `)
+                let debugMenu = false
+                while (!tehos.homeNyomva()) {
                     if (input.isGesture(Gesture.FreeFall)) {
-                        app = tehos.menu([images.createImage(`
+                        debugMenu = true
+                        break
+                    }
+                    basic.pause(50)
+                }
+                if (debugMenu && !tehos.homeNyomva()) {
+                    let hidden = tehos.menu([
+                        images.createImage(`
                             # # . . #
                             # # . # .
                             . . # . .
                             # # . # .
                             # # . . #
-                            `), images.createImage(`
+                        `),
+                        images.createImage(`
                             . . # # #
                             . # # # #
                             # . # # #
                             # . . # .
                             . # # . .
-                            `)])
-                        if (app == 0) {
-                            ideiglenes = tehos.menu([images.createImage(`
+                        `)
+                    ])
+                    if (hidden == 0) {
+                        let toggle = tehos.menu([
+                            images.createImage(`
                                 . . . . .
                                 . . . . .
                                 . . . . .
                                 . . . . .
                                 . . . . .
-                                `), images.createImage(`
+                            `),
+                            images.createImage(`
                                 # # # # #
                                 # # # # #
                                 # # # # #
                                 # # # # #
                                 # # # # #
-                                `)])
-                            flashstorage.put("KPO.cheat", ideiglenes == 1 ? "true" : "false")
-                            basic.showString("" + (ideiglenes == 1 ? "ON" : "OFF"))
-                        } else if (app == 1) {
-                            basic.showNumber(control.deviceSerialNumber())
+                            `)
+                        ])
+                        if (toggle >= 0) {
+                            cheatAktiv = toggle == 1
+                            rendszerMentese()
+                            basic.showString(cheatAktiv ? "ON" : "OFF")
                         }
-                        break;
+                    } else if (hidden == 1) {
+                        basic.showNumber(control.deviceSerialNumber())
                     }
-                    basic.pause(50)
                 }
             }
         } else if (sszam == 3) {
-            // --- PIN CSERE (Kijavított gombkezeléssel!) ---
-            tehos.zar(flashstorage.getOrDefault("PIN", "BBBB").trim().substr(0, 4))
-            pinset = ""
-            basic.showLeds(`
-                . . # . .
-                . . # . .
-                # # # # #
-                . . # . .
-                . . # . .
-                `)
-            for (let lepes = 0; lepes <= 3; lepes++) {
-                while (!(input.buttonIsPressed(Button.A)) && !(input.buttonIsPressed(Button.B))) {
-                    basic.pause(20)
-                }
-                if (input.buttonIsPressed(Button.A)) {
-                    pinset = "" + pinset + "A"
-                    music.playTone(330, 40)
-                } else {
-                    pinset = "" + pinset + "B"
-                    music.playTone(392, 40)
-                }
-                for (let x = 0; x <= 4; x++) {
-                    led.plot(x, lepes)
-                }
-                // Megvárjuk a gomb elengedését a következő karakter előtt!
-                while (input.buttonIsPressed(Button.A) || input.buttonIsPressed(Button.B)) {
-                    basic.pause(20)
+            tehos.zar(pinKod)
+            basic.showString("UJ PIN")
+            let ujPin = pinBevitel()
+            if (ujPin.length == 4) {
+                basic.showString("MEGER")
+                let megerosites = pinBevitel()
+                if (ujPin == megerosites) {
+                    pinKod = ujPin
+                    rendszerMentese()
+                    basic.showIcon(IconNames.Yes)
+                    basic.pause(500)
+                } else if (megerosites.length == 4) {
+                    basic.showIcon(IconNames.No)
+                    basic.pause(700)
                 }
             }
-            basic.pause(300)
-            // Megerősítés
-            tehos.zar(pinset)
-            flashstorage.put("PIN", pinset)
-            basic.showIcon(IconNames.Yes)
-            basic.pause(500)
         }
     }
-    while (tehos.homeNyomva()) {
-        basic.pause(20)
-    }
+    homeElengedese()
 }
-// 0: +, 1: -, 2: *, 3: /
-// 0: szam1, 1: muvelet, 2: szam2, 3: eredmeny
-function tehcalc () {
-    ikonok = [
-    images.createImage(`
-        . . # . .
-        . . # . .
-        # # # # #
-        . . # . .
-        . . # . .
+
+function tehcalc(): void {
+    let ikonok: Image[] = [
+        images.createImage(`
+            . . # . .
+            . . # . .
+            # # # # #
+            . . # . .
+            . . # . .
         `),
-    images.createImage(`
-        . . . . .
-        . . . . .
-        # # # # #
-        . . . . .
-        . . . . .
+        images.createImage(`
+            . . . . .
+            . . . . .
+            # # # # #
+            . . . . .
+            . . . . .
         `),
-    images.createImage(`
-        # . . . #
-        . # . # .
-        . . # . .
-        . # . # .
-        # . . . #
+        images.createImage(`
+            # . . . #
+            . # . # .
+            . . # . .
+            . # . # .
+            # . . . #
         `),
-    images.createImage(`
-        . . # . .
-        . . . . .
-        # # # # #
-        . . . . .
-        . . # . .
+        images.createImage(`
+            . . # . .
+            . . . . .
+            # # # # #
+            . . . . .
+            . . # . .
         `)
     ]
+    let szam1 = 0
+    let szam2 = 0
+    let muvelet = 0
+    let allapot = 0
+    let eredmeny = 0
     basic.showString("CALC")
     basic.showNumber(szam1)
-    while (!(tehos.homeNyomva())) {
-        // --- 0. ÉS 2. ÁLLAPOT: SZÁM BEVITELE ---
-        // --- 1. ÁLLAPOT: MŰVELET VÁLASZTÁSA ---
+    while (!tehos.homeNyomva()) {
         if (allapot == 0 || allapot == 2) {
-            let aktualis = (allapot == 0) ? szam1 : szam2
-if (input.buttonIsPressed(Button.B)) {
-                aktualis += 1
+            let aktualis = allapot == 0 ? szam1 : szam2
+            if (input.buttonIsPressed(Button.B)) {
+                aktualis = Math.min(9999, aktualis + 1)
+                if (allapot == 0) {
+                    szam1 = aktualis
+                } else {
+                    szam2 = aktualis
+                }
+                basic.showNumber(aktualis)
                 music.playTone(523, 30)
-                if (allapot == 0) {
-                    szam1 = aktualis
-                } else {
-                    szam2 = aktualis
-                }
-                basic.showNumber(aktualis)
-                // Tartva gyorsan léptet
-                basic.pause(120)
+                basic.pause(100)
             } else if (input.buttonIsPressed(Button.A)) {
-                aktualis += 0 - 1
-                music.playTone(440, 30)
+                aktualis = Math.max(-9999, aktualis - 1)
                 if (allapot == 0) {
                     szam1 = aktualis
                 } else {
                     szam2 = aktualis
                 }
                 basic.showNumber(aktualis)
-                basic.pause(120)
+                music.playTone(440, 30)
+                basic.pause(100)
             } else if (input.isGesture(Gesture.Shake)) {
                 aktualis = 0
                 if (allapot == 0) {
@@ -336,13 +450,11 @@ if (input.buttonIsPressed(Button.B)) {
                 } else {
                     szam2 = 0
                 }
-                music.playTone(330, 60)
                 basic.showNumber(0)
+                music.playTone(330, 60)
+                basic.pause(150)
             } else if (input.logoIsPressed()) {
-                music.playTone(659, 60)
-                while (input.logoIsPressed()) {
-                    basic.pause(20)
-                }
+                logoElengedese()
                 allapot += 1
                 if (allapot == 1) {
                     ikonok[muvelet].showImage(0)
@@ -353,32 +465,24 @@ if (input.buttonIsPressed(Button.B)) {
                 muvelet = (muvelet + 1) % 4
                 ikonok[muvelet].showImage(0)
                 music.playTone(523, 30)
-                while (input.buttonIsPressed(Button.B)) {
-                    basic.pause(20)
-                }
+                gombokElengedese()
             } else if (input.buttonIsPressed(Button.A)) {
                 muvelet = (muvelet + 3) % 4
                 ikonok[muvelet].showImage(0)
                 music.playTone(440, 30)
-                while (input.buttonIsPressed(Button.A)) {
-                    basic.pause(20)
-                }
+                gombokElengedese()
             } else if (input.logoIsPressed()) {
-                music.playTone(659, 60)
-                while (input.logoIsPressed()) {
-                    basic.pause(20)
-                }
+                logoElengedese()
                 allapot = 2
                 basic.showNumber(szam2)
             }
         }
-        // --- 2. ÁLLAPOT UTÁNI SZÁMÍTÁS ---
         if (allapot == 3) {
-            basic.clearScreen()
+            let ervenyes = true
             if (muvelet == 3 && szam2 == 0) {
+                ervenyes = false
                 music.playSoundEffect(music.builtinSoundEffect(soundExpression.sad), SoundExpressionPlayMode.InBackground)
                 basic.showString("ERR")
-                eredmeny = 0
             } else {
                 if (muvelet == 0) {
                     eredmeny = szam1 + szam2
@@ -386,287 +490,266 @@ if (input.buttonIsPressed(Button.B)) {
                     eredmeny = szam1 - szam2
                 } else if (muvelet == 2) {
                     eredmeny = szam1 * szam2
-                } else if (muvelet == 3) {
+                } else {
                     eredmeny = Math.round(szam1 / szam2 * 100) / 100
                 }
+                eredmeny = Math.max(-999999, Math.min(999999, eredmeny))
                 music.playTone(784, 80)
                 basic.showString("=" + eredmeny)
             }
-            // Várakozás: A/B = új számítás, Logó = eredmény továbbvitele (Ans)
-            while (!(tehos.homeNyomva())) {
+            while (!tehos.homeNyomva()) {
                 if (input.buttonIsPressed(Button.A) || input.buttonIsPressed(Button.B)) {
+                    gombokElengedese()
                     szam1 = 0
                     szam2 = 0
                     muvelet = 0
                     allapot = 0
-                    while (input.buttonIsPressed(Button.A) || input.buttonIsPressed(Button.B)) {
-                        basic.pause(20)
-                    }
                     basic.showNumber(0)
-                    break;
+                    break
                 } else if (input.logoIsPressed()) {
-                    szam1 = eredmeny
-                    szam2 = 0
-                    muvelet = 0
-                    allapot = 1
-                    while (input.logoIsPressed()) {
-                        basic.pause(20)
+                    logoElengedese()
+                    if (ervenyes) {
+                        szam1 = eredmeny
+                        szam2 = 0
+                        muvelet = 0
+                        allapot = 1
+                        ikonok[0].showImage(0)
+                        break
                     }
-                    ikonok[0].showImage(0)
-                    break;
                 }
                 basic.pause(20)
             }
         }
         basic.pause(20)
     }
-    while (tehos.homeNyomva()) {
-        basic.pause(20)
-    }
+    homeElengedese()
     music.playTone(330, 50)
 }
-function Iránytű () {
-    while (!(tehos.homeNyomva())) {
-        basic.pause(50)
-        if (input.isGesture(Gesture.LogoUp)) {
-            basic.showArrow(ArrowNames.South)
-        } else if (input.isGesture(Gesture.LogoDown)) {
-            basic.showArrow(ArrowNames.North)
-        } else if (input.isGesture(Gesture.TiltRight)) {
-            basic.showArrow(ArrowNames.East)
-        } else if (input.isGesture(Gesture.TiltLeft)) {
-            basic.showArrow(ArrowNames.West)
+
+function Iránytű(): void {
+    while (!tehos.homeNyomva()) {
+        let irany = input.compassHeading()
+        if (input.buttonIsPressed(Button.A) && input.buttonIsPressed(Button.B)) {
+            gombokElengedese()
+            input.calibrateCompass()
+        } else if (input.buttonIsPressed(Button.A)) {
+            basic.showNumber(irany)
+            gombokElengedese()
+        } else if (irany < 0 || irany > 359) {
+            basic.showString("CAL")
+        } else {
+            let szektor = Math.floor((irany + 22.5) / 45) % 8
+            if (szektor == 0) {
+                basic.showArrow(ArrowNames.North)
+            } else if (szektor == 1) {
+                basic.showArrow(ArrowNames.NorthEast)
+            } else if (szektor == 2) {
+                basic.showArrow(ArrowNames.East)
+            } else if (szektor == 3) {
+                basic.showArrow(ArrowNames.SouthEast)
+            } else if (szektor == 4) {
+                basic.showArrow(ArrowNames.South)
+            } else if (szektor == 5) {
+                basic.showArrow(ArrowNames.SouthWest)
+            } else if (szektor == 6) {
+                basic.showArrow(ArrowNames.West)
+            } else {
+                basic.showArrow(ArrowNames.NorthWest)
+            }
         }
+        basic.pause(100)
     }
-    while (tehos.homeNyomva()) {
-        basic.pause(20)
-    }
+    homeElengedese()
 }
-function kpo () {
-    jp = parseFloat(flashstorage.getOrDefault("KPO.jp", "0"))
-    gp = parseFloat(flashstorage.getOrDefault("KPO.gp", "0"))
-    cheatAktiv = flashstorage.getOrDefault("KPO.cheat", "false") == "true"
-    sszam = 0
+
+function kpo(): void {
+    let jelek: Image[] = [
+        images.createImage(`
+            . . # . .
+            . # # # .
+            # # # # #
+            . # # # .
+            . . # . .
+        `),
+        images.createImage(`
+            # # # # #
+            # # # # #
+            # # # # #
+            # # # # #
+            # # # # #
+        `),
+        images.createImage(`
+            # # . . #
+            # # . # .
+            . . # . .
+            # # . # .
+            # # . . #
+        `),
+        images.createImage(`
+            . . . # #
+            . . # . .
+            . # # # .
+            # # # # #
+            . # # # .
+        `),
+        images.createImage(`
+            . . . . .
+            . . . . .
+            . . . . .
+            . . . . .
+            . . . . .
+        `),
+        images.createImage(`
+            # # # # #
+            # . . . #
+            # . . . #
+            # . . . #
+            # # # # #
+        `)
+    ]
     basic.showString("KPO")
-    while (!(tehos.homeNyomva())) {
+    while (!tehos.homeNyomva()) {
         basic.showString("P:")
-        while (!(input.logoIsPressed()) && !(tehos.homeNyomva())) {
+        while (!input.logoIsPressed() && !tehos.homeNyomva()) {
             if (input.buttonIsPressed(Button.A)) {
                 basic.showString("J:" + jp + " G:" + gp)
+                gombokElengedese()
+                basic.showString("P:")
             } else if (input.buttonIsPressed(Button.B)) {
-                flashstorage.put("KPO.jp", "0")
-                flashstorage.put("KPO.gp", "0")
-                gp = 0
                 jp = 0
+                gp = 0
+                rendszerMentese()
                 basic.showString("0-0")
+                gombokElengedese()
+                basic.showString("P:")
             }
             basic.pause(20)
         }
         if (tehos.homeNyomva()) {
-            break;
+            break
         }
-        while (input.logoIsPressed()) {
-            basic.pause(20)
-        }
-        basic.showString("J:")
-        sszam = 0
-        while (!(input.logoIsPressed()) && !(tehos.homeNyomva())) {
+        logoElengedese()
+        let maxOpcio = cheatAktiv ? 6 : 3
+        let valasztas = 0
+        jelek[valasztas].showImage(0)
+        while (!input.logoIsPressed() && !tehos.homeNyomva()) {
             if (input.buttonIsPressed(Button.B)) {
-                sszam = (sszam + 1) % 3
-                while (input.buttonIsPressed(Button.B)) {
-                    basic.pause(20)
-                }
-            }
-            if (input.buttonIsPressed(Button.A)) {
-                let maxFegyver = cheatAktiv ? 6 : 3
-sszam = (sszam + 1) % maxFegyver
-                while (input.buttonIsPressed(Button.A)) {
-                    basic.pause(20)
-                }
-            }
-            if (sszam == 0) {
-                basic.showLeds(`
-                    . . # . .
-                    . # # # .
-                    # # # # #
-                    . # # # .
-                    . . # . .
-                    `)
-            } else if (sszam == 1) {
-                basic.showLeds(`
-                    # # # # #
-                    # # # # #
-                    # # # # #
-                    # # # # #
-                    # # # # #
-                    `)
-            } else if (sszam == 2) {
-                basic.showLeds(`
-                    # # . . #
-                    # # . # .
-                    . . # . .
-                    # # . # .
-                    # # . . #
-                    `)
-            } else if (sszam == 3) {
-                basic.showLeds(`
-                    . . . # #
-                    . . # . .
-                    . # # # .
-                    # # # # #
-                    . # # # .
-                    `)
-            } else if (sszam == 4) {
-                basic.clearScreen()
-            } else if (sszam == 5) {
-                basic.showLeds(`
-                    # # # # #
-                    # . . . #
-                    # . . . #
-                    # . . . #
-                    # # # # #
-                    `)
+                valasztas = (valasztas + 1) % maxOpcio
+                jelek[valasztas].showImage(0)
+                music.playTone(523, 30)
+                gombokElengedese()
+            } else if (input.buttonIsPressed(Button.A)) {
+                valasztas = (valasztas + maxOpcio - 1) % maxOpcio
+                jelek[valasztas].showImage(0)
+                music.playTone(440, 30)
+                gombokElengedese()
             }
             basic.pause(20)
         }
         if (tehos.homeNyomva()) {
-            break;
+            break
         }
-        while (input.logoIsPressed()) {
-            basic.pause(20)
-        }
+        logoElengedese()
         basic.showString("G:")
-        gep = randint(0, 2)
-        if (gep == 0) {
-            basic.showLeds(`
-                . . # . .
-                . # # # .
-                # # # # #
-                . # # # .
-                . . # . .
-                `)
-        } else if (gep == 1) {
-            basic.showLeds(`
-                # # # # #
-                # # # # #
-                # # # # #
-                # # # # #
-                # # # # #
-                `)
-        } else if (gep == 2) {
-            basic.showLeds(`
-                # # . . #
-                # # . # .
-                . . # . .
-                # # . # .
-                # # . . #
-                `)
-        }
-        basic.pause(1000)
-        if (gep == sszam || sszam == 5) {
+        let gep = randint(0, 2)
+        jelek[gep].showImage(0)
+        basic.pause(700)
+        if ((cheatAktiv && valasztas == 5) || valasztas == gep) {
             basic.showString("D")
-        } else if (sszam - 1 == gep || sszam == 0 && gep == 2 || sszam == 3) {
+        } else if ((cheatAktiv && valasztas == 3) || (valasztas < 3 && (valasztas + 2) % 3 == gep)) {
+            jp = Math.min(999999, jp + 1)
+            rendszerMentese()
+            music.playTone(784, 100)
             basic.showString("J")
-            jp += 1
         } else {
+            gp = Math.min(999999, gp + 1)
+            rendszerMentese()
+            music.playTone(262, 100)
             basic.showString("G")
-            gp += 1
         }
-        flashstorage.put("KPO.jp", convertToText(jp))
-        flashstorage.put("KPO.gp", convertToText(gp))
         basic.pause(500)
     }
-    while (tehos.homeNyomva()) {
-        basic.pause(20)
-    }
+    homeElengedese()
 }
-let gep = 0
-let gp = 0
+
+let rendszerHanger = 127
+let rendszerFenyero = 255
+let elsoInditas = 0
+let pinKod = "BBBB"
 let jp = 0
-let eredmeny = 0
-let muvelet = 0
-let ikonok: Image[] = []
-let pinset = ""
-let app = 0
-let _set = 0
-let sszam = 0
-let villogas = false
-let fenyero = 0
+let gp = 0
 let cheatAktiv = false
-let ideiglenes = 0
-// 0: szam1, 1: muvelet, 2: szam2, 3: eredmeny
-let allapot = 0
-let szam2 = 0
-let szam1 = 0
-// Kapacitív érintés bekapcsolása a P1 és P2 érintkezőkre
+let app = 0
+
 pins.touchSetMode(TouchTarget.P1, TouchTargetMode.Capacitive)
 pins.touchSetMode(TouchTarget.P2, TouchTargetMode.Capacitive)
-// Mentett fényerő és hangerő betöltése
-led.setBrightness(parseFloat(flashstorage.getOrDefault("KEP", "255")))
-music.setVolume(parseFloat(flashstorage.getOrDefault("HANG", "127")))
-// Első indítás (üdvözlőképernyő)
-if (parseFloat(flashstorage.getOrDefault("TURN", "0")) == 0) {
+rendszerBetoltese()
+led.setBrightness(rendszerFenyero)
+music.setVolume(rendszerHanger)
+
+if (elsoInditas == 0) {
     basic.showLeds(`
         # # # # #
         . . # . .
         . # # # .
         . . # . .
         . . # . .
-        `)
+    `)
     basic.pause(1000)
     music.play(music.stringPlayable("E D G F B A C5 B ", 500), music.PlaybackMode.InBackground)
     basic.clearScreen()
     basic.showString("TehOS MBE")
     basic.clearScreen()
-    flashstorage.put("TURN", "1")
+    elsoInditas = 1
+    rendszerMentese()
     basic.pause(500)
 }
-// Képernyőzár indításkor
-tehos.zar(flashstorage.getOrDefault("PIN", "BBBB").trim().substr(0, 4))
-// --- RENDSZER FŐCIKLUS ---
+
+tehos.zar(pinKod)
+
 basic.forever(function () {
     app = tehos.menu([
-    images.createImage(`
-        . # . # .
-        # # # # #
-        . # # # .
-        # # # # #
-        . # . # .
+        images.createImage(`
+            . # . # .
+            # # # # #
+            . # # # .
+            # # # # #
+            . # . # .
         `),
-    images.createImage(`
-        # # . . #
-        # # . # .
-        . . # . .
-        # # . # .
-        # # . . #
+        images.createImage(`
+            # # . . #
+            # # . # .
+            . . # . .
+            # # . # .
+            # # . . #
         `),
-    images.createImage(`
-        . . # # #
-        . . . # #
-        . . # . #
-        . # . . .
-        # . . . .
+        images.createImage(`
+            . . # # #
+            . . . # #
+            . . # . #
+            . # . . .
+            # . . . .
         `),
-    images.createImage(`
-        # . # . #
-        # . # . #
-        . . . . .
-        # # # # #
-        . # # # .
+        images.createImage(`
+            # . # . #
+            # . # . #
+            . . . . .
+            # # # # #
+            . # # # .
         `),
-    images.createImage(`
-        # # # # #
-        # . . . #
-        # # # # #
-        # . # . #
-        # # # # #
+        images.createImage(`
+            # # # # #
+            # . . . #
+            # # # # #
+            # . # . #
+            # # # # #
         `),
-    images.createImage(`
-        . # # # .
-        . # . # .
-        # # # # #
-        # # . # #
-        # # # # #
+        images.createImage(`
+            . # # # .
+            . # . # .
+            # # # # #
+            # # . # #
+            # # # # #
         `)
     ])
     basic.clearScreen()
@@ -679,11 +762,11 @@ basic.forever(function () {
     } else if (app == 3) {
         Elemlampa()
     } else if (app == 4) {
-    	
+        tehcalc()
     } else if (app == 5) {
-        tehos.zar(flashstorage.getOrDefault("PIN", "BBBB").trim().substr(0, 4))
+        tehos.zar(pinKod)
     }
-    // Alkalmazásból való kilépés után visszaállítjuk az eredeti fényerőt
-    led.setBrightness(parseFloat(flashstorage.getOrDefault("KEP", "255")))
+    led.setBrightness(rendszerFenyero)
+    music.setVolume(rendszerHanger)
     basic.clearScreen()
 })
